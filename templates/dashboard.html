@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Data Iklim</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      background: linear-gradient(to right, #eef2f3, #8e9eab);
+    }
+  </style>
+</head>
+<body class="min-h-screen p-6">
+
+  <div class="max-w-7xl mx-auto bg-white shadow-2xl rounded-2xl p-8">
+    <h1 class="text-3xl font-bold text-gray-700 mb-6 text-center">📊 Dashboard Data Iklim</h1>
+
+    {% if dataset.error %}
+      <div class="text-red-500 text-center bg-red-100 p-4 rounded-md">
+        Terjadi kesalahan: {{ dataset.error }}
+      </div>
+    {% else %}
+      <!-- === TABEL DATA === -->
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm text-left text-gray-700 border border-gray-200 rounded-lg">
+          <thead class="bg-blue-600 text-white">
+            <tr>
+              {% for col in dataset.columns %}
+                <th class="px-4 py-3 border-b border-gray-200">{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in dataset.data %}
+              <tr class="hover:bg-blue-50">
+                {% for cell in row %}
+                  <td class="px-4 py-3 border-b border-gray-200">{{ cell }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- === GRAFIK SUHU === -->
+      <div class="mt-10">
+        <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">📈 Grafik Tren Temperatur Harian</h2>
+        <canvas id="chartTemperatur" height="100"></canvas>
+      </div>
+
+      <!-- === GRAFIK SUHU MINGGUAN === -->
+      <div class="mt-10">
+        <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">🌡️ Rata-rata Suhu per 7 Hari</h2>
+        <canvas id="chartMingguan" height="100"></canvas>
+      </div>
+
+      <!-- === FREKUENSI ARAH ANGIN === -->
+      <div class="mt-10">
+        <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">🌬️ Arah Angin Terbanyak per 7 Hari</h2>
+        <canvas id="chartAngin" height="100"></canvas>
+      </div>
+
+      <!-- === OVERVIEW CUACA === -->
+      <div class="mt-10">
+        <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">🌦️ Overview Cuaca</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {% for week in dataset.mingguan %}
+          <div class="p-4 bg-blue-50 rounded-xl shadow hover:shadow-lg transition">
+            <p class="font-semibold text-lg mb-2">Minggu {{ week['Minggu'] }}</p>
+            <p>🌡️ Suhu: {{ "%.1f"|format(week['Temperatur Rata Rata']) }} °C</p>
+            <p>💧 Kelembapan: {{ "%.1f"|format(week['Kelembapan Rata Rata']) }}%</p>
+            <p>☔ Curah Hujan: {{ "%.1f"|format(week['Curah Hujan']) }} mm</p>
+            <p>🌬️ Angin: {{ week['Arah Angin Terbanyak'] }}</p>
+            <p class="mt-2 text-center font-bold text-white py-1 rounded-lg 
+              {% if week['Kategori Cuaca']=='Panas' %} bg-red-500 
+              {% elif week['Kategori Cuaca']=='Lembap' %} bg-green-500 
+              {% elif week['Kategori Cuaca']=='Hujan' %} bg-blue-600 
+              {% else %} bg-yellow-500 {% endif %}">
+              {{ week['Kategori Cuaca'] }}
+            </p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if not dataset.error %}
+  <script>
+    const columns = {{ dataset.columns|tojson }};
+    const dataRows = {{ dataset.data|tojson }};
+    const mingguan = {{ dataset.mingguan|tojson }};
+
+    // === GRAFIK SUHU HARIAN ===
+    const idxTanggal = columns.findIndex(c => c.toLowerCase().includes('tanggal'));
+    const idxTmin = columns.findIndex(c => c.toLowerCase().includes('minimum'));
+    const idxTmax = columns.findIndex(c => c.toLowerCase().includes('maksimum'));
+    const idxTavg = columns.findIndex(c => c.toLowerCase().includes('rata rata'));
+
+    const labels = dataRows.map(r => r[idxTanggal]);
+    const tempMin = dataRows.map(r => parseFloat(r[idxTmin]) || 0);
+    const tempMax = dataRows.map(r => parseFloat(r[idxTmax]) || 0);
+    const tempAvg = dataRows.map(r => parseFloat(r[idxTavg]) || 0);
+
+    new Chart(document.getElementById('chartTemperatur'), {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'Min (°C)', data: tempMin, borderColor: 'blue', tension: 0.3 },
+          { label: 'Max (°C)', data: tempMax, borderColor: 'red', tension: 0.3 },
+          { label: 'Rata-rata (°C)', data: tempAvg, borderColor: 'orange', tension: 0.3 }
+        ]
+      }
+    });
+
+    // === GRAFIK SUHU MINGGUAN ===
+    new Chart(document.getElementById('chartMingguan'), {
+      type: 'bar',
+      data: {
+        labels: mingguan.map(m => "Minggu " + m.Minggu),
+        datasets: [{
+          label: 'Temperatur Rata-rata (°C)',
+          data: mingguan.map(m => m['Temperatur Rata Rata']),
+          backgroundColor: 'rgba(255, 159, 64, 0.6)'
+        }]
+      }
+    });
+
+    // === FREKUENSI ARAH ANGIN ===
+    const arah = mingguan.map(m => m['Arah Angin Terbanyak']);
+    const frek = arah.reduce((acc, v) => { acc[v] = (acc[v] || 0) + 1; return acc; }, {});
+    new Chart(document.getElementById('chartAngin'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(frek),
+        datasets: [{
+          label: 'Frekuensi Arah Angin',
+          data: Object.values(frek),
+          backgroundColor: 'rgba(54, 162, 235, 0.6)'
+        }]
+      }
+    });
+  </script>
+  {% endif %}
+</body>
+</html>

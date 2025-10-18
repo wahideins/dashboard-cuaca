@@ -1,0 +1,15 @@
+body {
+    background-color: #FFFBDE;
+    width: 100dvw;
+    height: 100dvw;
+}
+
+body::-webkit-scrollbar{
+    display: none;
+}
+
+.nav{
+    display: flex;
+    width: 100dvw;
+    justify-content: center;
+}
